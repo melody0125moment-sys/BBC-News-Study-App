@@ -450,6 +450,68 @@ button.danger-btn:focus-visible {
   gap: 8px;
 }
 
+.explain-area {
+  margin-top: 8px;
+}
+
+.explain-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.explain-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid #d4d4d4;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+.explain-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #555555;
+  margin-top: 6px;
+  margin-bottom: 4px;
+}
+
+.explain-label:first-child {
+  margin-top: 0;
+}
+
+.explain-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.explain-empty {
+  color: #666666;
+  font-size: 12px;
+}
+
+.floating-top-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 90;
+  padding: 8px 12px;
+  font-size: 12px;
+  border: 1px solid #111111;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.floating-top-btn:hover,
+.floating-top-btn:focus-visible {
+  background: #111111;
+  color: #ffffff;
+}
+
+.floating-top-btn.hidden {
+  display: none;
+}
+
 @media (max-width: 820px) {
   main {
     padding: 16px;
