@@ -47,7 +47,7 @@
   <script>
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwuuD30m1OahaPd16OFVLeRpc_RhXBe2uqcAoNVP-VBdalFd7kPNyXDUOta6I6YEALnrQ/exec';
     let articles = [];
-    let showJa = true;
+    let showJa = false;
     let currentId = null;
     let currentView = 'list'; // 'list' | 'study-cal' | 'pub-cal'
     let selectedYear = 'all';  // 'all' | 'YYYY'
@@ -373,7 +373,7 @@
         </div>
 
         <h2 class="article-title">${escapeHtml(item.title || '')}</h2>
-        ${(showJa && item.title_ja) ? `<div class="article-title-ja">${escapeHtml(item.title_ja)}</div>` : ''}
+        ${item.title_ja ? `<div class="article-title-ja">${escapeHtml(item.title_ja)}</div>` : ''}
 
         <div class="links">
           <span>公開日: <strong>${escapeHtml(pubStr)}</strong></span>
