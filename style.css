@@ -351,17 +351,46 @@ button.danger-btn:focus-visible {
 
 .block {
   border-bottom: 1px solid #d4d4d4;
-  padding: 16px 0;
+  padding: 12px 0;
+}
+
+.en-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 4px 0;
+  background: transparent;
+  color: #111111;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.en-toggle:hover {
+  background: #fafafa;
 }
 
 .en {
-  font-weight: 600;
-  margin-bottom: 8px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+.toggle-indicator {
+  flex: none;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #555555;
 }
 
 .ja {
   color: #333333;
   font-size: 14px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-left: 2px solid #111111;
+  background: #fafafa;
 }
 
 .item-title {

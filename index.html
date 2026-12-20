@@ -60,7 +60,7 @@
   <script>
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwuuD30m1OahaPd16OFVLeRpc_RhXBe2uqcAoNVP-VBdalFd7kPNyXDUOta6I6YEALnrQ/exec';
     let articles = [];
-    let showJa = false;
+    let openJaMap = new Map();
     let currentId = null;
     let currentView = 'list'; // 'list' | 'study-cal' | 'pub-cal'
     let selectedYear = 'all';  // 'all' | 'YYYY'
@@ -361,16 +361,27 @@
       const item = articles.find(a => String(a.id) === String(currentId));
       if (!item) { el.textContent = '記事を選択してください'; return; }
 
+      const articleKey = String(item.id);
+      if (!openJaMap.has(articleKey)) {
+        openJaMap.set(articleKey, new Set());
+      }
+      const openIndices = openJaMap.get(articleKey);
+
       const enParas = String(item.en_sentences || '').split('\n').filter(Boolean);
       const jaParas = String(item.ja_sentences || '').split('\n').filter(Boolean);
       const maxLen = Math.max(enParas.length, jaParas.length);
 
       let blocksHtml = '';
       for (let i = 0; i < maxLen; i++) {
+        const isOpen = openIndices.has(i);
+        const jaText = jaParas[i] || '';
         blocksHtml += `
-          <div class="block">
-            <div class="en">${escapeHtml(enParas[i] || '')}</div>
-            ${showJa ? `<div class="ja">${escapeHtml(jaParas[i] || '')}</div>` : ''}
+          <div class="block ${isOpen ? 'is-open' : ''}" data-block-index="${i}">
+            <button class="en-toggle" type="button" aria-expanded="${isOpen}">
+              <span class="en">${escapeHtml(enParas[i] || '')}</span>
+              <span class="toggle-indicator" aria-hidden="true">${isOpen ? '−' : '+'}</span>
+            </button>
+            ${isOpen && jaText ? `<div class="ja">${escapeHtml(jaText)}</div>` : ''}
           </div>
         `;
       }
@@ -383,7 +394,6 @@
 
       el.innerHTML = `
         <div class="reader-toolbar">
-          <button class="secondary" id="toggleJaBtn" type="button">日本語訳: ${showJa ? '表示' : '非表示'}</button>
           <button class="danger-btn" id="openDeleteBtn" type="button">削除</button>
         </div>
 
@@ -408,9 +418,17 @@
         ${blocksHtml || '<div>本文データなし（statusを確認してください）</div>'}
       `;
 
-      document.getElementById('toggleJaBtn').addEventListener('click', () => {
-        showJa = !showJa;
-        renderReader();
+      el.querySelectorAll('.en-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const block = btn.closest('.block');
+          const idx = Number(block.dataset.blockIndex);
+          if (openIndices.has(idx)) {
+            openIndices.delete(idx);
+          } else {
+            openIndices.add(idx);
+          }
+          renderReader();
+        });
       });
 
       document.getElementById('openDeleteBtn').addEventListener('click', () => {
@@ -483,6 +501,7 @@
         if (!data.ok) throw new Error(data.error || '削除失敗');
 
         articles = articles.filter(a => String(a.id) !== String(target.id));
+        openJaMap.delete(String(target.id));
         if (String(currentId) === String(target.id)) {
           currentId = articles.length ? articles[0].id : null;
         }
