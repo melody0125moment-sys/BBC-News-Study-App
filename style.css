@@ -354,22 +354,22 @@ button.danger-btn:focus-visible {
   padding: 12px 0;
 }
 
-.en-toggle {
-  width: 100%;
+.block-head {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 12px;
   padding: 4px 0;
-  background: transparent;
-  color: #111111;
-  border: 0;
-  text-align: left;
-  white-space: normal;
+  cursor: pointer;
 }
 
-.en-toggle:hover {
+.block-head:hover {
   background: #fafafa;
+}
+
+.en-row {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .en {
@@ -377,11 +377,75 @@ button.danger-btn:focus-visible {
   line-height: 1.7;
 }
 
+.copy-line-btn {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+  margin-left: 6px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: #777777;
+  font-size: 12px;
+  line-height: 1;
+  appearance: none;
+}
+
+.copy-line-btn:hover,
+.copy-line-btn:focus-visible {
+  background: transparent;
+  color: #111111;
+}
+
+.copy-line-btn:active,
+.copy-explain-btn:active,
+.copy-line-btn.is-copied,
+.copy-explain-btn.is-copied {
+  color: #111111;
+  background: transparent;
+}
+
 .toggle-indicator {
   flex: none;
   font-size: 14px;
   line-height: 1.7;
   color: #555555;
+}
+
+.copy-line-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: #777777;
+  font-size: 12px;
+  line-height: 1.7;
+  appearance: none;
+}
+
+.copy-line-btn:hover,
+.copy-line-btn:focus-visible {
+  background: transparent;
+  color: #111111;
+}
+
+.toggle-indicator-btn {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #555555;
+  font-size: 14px;
+  line-height: 1.7;
+  appearance: none;
+}
+
+.toggle-indicator-btn:hover,
+.toggle-indicator-btn:focus-visible {
+  background: transparent;
+  color: #111111;
 }
 
 .ja {
@@ -467,6 +531,27 @@ button.danger-btn:focus-visible {
   font-size: 13px;
 }
 
+.explain-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+.copy-explain-btn {
+  padding: 2px 6px;
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+  color: #777777;
+  appearance: none;
+}
+
+.copy-explain-btn:hover,
+.copy-explain-btn:focus-visible {
+  background: transparent;
+  color: #111111;
+}
+
 .explain-label {
   font-size: 11px;
   font-weight: 700;
@@ -533,7 +618,6 @@ button.danger-btn:focus-visible {
     width: 100%;
   }
 
-  /* 3ボタンを横並び1行に収めつつ、少しゆとりを持たせる */
   .view-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

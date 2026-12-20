@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>BBC News Study App</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <link rel="stylesheet" href="style.css" />
   <link rel="icon" type="image/png" href="./BBC.png" />
   <link rel="apple-touch-icon" href="./BBC.png" />
@@ -88,6 +89,58 @@
       const s = String(line || '').trim();
       if (!s) return true;
       return NOISE_LINE_PATTERNS.some(re => re.test(s));
+    }
+
+    async function copyTextWithFallback(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          // フォールバックへ進む
+        }
+      }
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+
+      const selection = document.getSelection();
+      const prevRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (_) {
+        ok = false;
+      }
+
+      document.body.removeChild(ta);
+      if (prevRange && selection) {
+        selection.removeAllRanges();
+        selection.addRange(prevRange);
+      }
+      return ok;
+    }
+
+    function flashCopiedIcon(btn) {
+      const icon = btn.querySelector('i');
+      if (!icon) return;
+      const prevClass = icon.className;
+      icon.className = 'fa-solid fa-check';
+      btn.classList.add('is-copied');
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        icon.className = prevClass;
+        btn.classList.remove('is-copied');
+      }, 1500);
     }
 
     document.getElementById('ingestForm').addEventListener('submit', async (e) => {
@@ -383,6 +436,21 @@
       });
     }
 
+    function formatExplainForCopy(sentence, jaText, exp) {
+      const vocab = Array.isArray(exp.vocab) ? exp.vocab : [];
+      const grammar = Array.isArray(exp.grammar)
+        ? exp.grammar
+        : (exp.grammar ? [String(exp.grammar)] : []);
+
+      return [
+        `EN: ${sentence || ''}`,
+        jaText ? `JA: ${jaText}` : '',
+        vocab.length ? `語彙:\n${vocab.map(v => `- ${v}`).join('\n')}` : '',
+        grammar.length ? `文法:\n${grammar.map(g => `- ${g}`).join('\n')}` : '',
+        '質問: '
+      ].filter(Boolean).join('\n');
+    }
+
     function renderExplainBox(cacheKey) {
       const exp = explainCache.get(cacheKey);
       if (!exp) return '';
@@ -402,6 +470,11 @@
 
       return `
         <div class="explain-box">
+          <div class="explain-toolbar">
+            <button type="button" class="secondary copy-explain-btn" data-cache-key="${escapeHtml(cacheKey)}" title="質問用にコピー" aria-label="質問用にコピー">
+              <i class="fa-regular fa-copy" aria-hidden="true"></i>
+            </button>
+          </div>
           <div class="explain-label">語彙</div>
           ${vocabHtml}
           <div class="explain-label">文法</div>
@@ -456,10 +529,15 @@
 
         blocksHtml += `
           <div class="block ${isOpen ? 'is-open' : ''}" data-block-index="${i}">
-            <button class="en-toggle" type="button" aria-expanded="${isOpen}">
-              <span class="en">${escapeHtml(enParas[i] || '')}</span>
+            <div class="block-head" role="button" tabindex="0" aria-expanded="${isOpen}">
+              <div class="en-row">
+                <span class="en">${escapeHtml(enParas[i] || '')}</span>
+                <button type="button" class="copy-line-btn" data-block-index="${i}" title="質問用にコピー" aria-label="質問用にコピー">
+                  <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                </button>
+              </div>
               <span class="toggle-indicator" aria-hidden="true">${isOpen ? '−' : '+'}</span>
-            </button>
+            </div>
             ${isOpen ? `
               <div class="ja">${escapeHtml(jaText || '和訳なし')}</div>
               <div class="explain-area">
@@ -507,9 +585,9 @@
         ${blocksHtml || '<div>本文データなし（statusを確認してください）</div>'}
       `;
 
-      el.querySelectorAll('.en-toggle').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const block = btn.closest('.block');
+      el.querySelectorAll('.block-head').forEach(head => {
+        const toggleBlock = () => {
+          const block = head.closest('.block');
           const idx = Number(block.dataset.blockIndex);
           if (openIndices.has(idx)) {
             openIndices.delete(idx);
@@ -517,6 +595,43 @@
             openIndices.add(idx);
           }
           renderReader();
+        };
+
+        head.addEventListener('click', (e) => {
+          if (e.target.closest('.copy-line-btn')) return;
+          toggleBlock();
+        });
+
+        head.addEventListener('keydown', (e) => {
+          if (e.target.closest('.copy-line-btn')) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleBlock();
+          }
+        });
+      });
+
+      el.querySelectorAll('.copy-line-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.blockIndex);
+          const cacheKey = `${articleKey}:${idx}`;
+          const exp = explainCache.get(cacheKey);
+          const text = exp
+            ? formatExplainForCopy(enParas[idx] || '', jaParas[idx] || '', exp)
+            : [
+                `EN: ${enParas[idx] || ''}`,
+                jaParas[idx] ? `JA: ${jaParas[idx]}` : '',
+                '質問: '
+              ].filter(Boolean).join('\n');
+
+          const ok = await copyTextWithFallback(text);
+          if (ok) {
+            flashCopiedIcon(btn);
+            setStatus(exp ? '英文・和訳・解説をコピーしました' : '英文・和訳をコピーしました');
+          } else {
+            setStatus('コピーに失敗しました');
+          }
         });
       });
 
@@ -560,6 +675,25 @@
           } finally {
             loadingExplainKeys.delete(cacheKey);
             renderReader();
+          }
+        });
+      });
+
+      el.querySelectorAll('.copy-explain-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const cacheKey = btn.dataset.cacheKey;
+          const idx = Number(cacheKey.split(':')[1]);
+          const exp = explainCache.get(cacheKey);
+          if (!exp) return;
+
+          const text = formatExplainForCopy(enParas[idx] || '', jaParas[idx] || '', exp);
+          const ok = await copyTextWithFallback(text);
+          if (ok) {
+            flashCopiedIcon(btn);
+            setStatus('質問用にコピーしました');
+          } else {
+            setStatus('コピーに失敗しました');
           }
         });
       });
