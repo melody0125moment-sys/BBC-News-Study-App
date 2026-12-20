@@ -350,16 +350,77 @@ button:disabled {
   font-size: 14px;
 }
 
+.item-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.item small {
+  display: block;
+  margin-top: 4px;
+  color: #555555;
+}
+
+.item.active small {
+  color: #d4d4d4;
+}
+
 @media (max-width: 820px) {
+  main {
+    padding: 16px;
+  }
+
   .ingest-meta {
     grid-template-columns: 1fr;
   }
+
+  .controls-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .controls-bar input[type="search"] {
+    flex: none;
+    width: 100%;
+  }
+
+  /* 3ボタンを横並び1行に収めつつ、少しゆとりを持たせる */
+  .view-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .tab-btn {
+    padding: 7px 4px;
+    font-size: 11px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .layout {
     grid-template-columns: 1fr;
   }
+
   .sidebar {
     border-right: 0;
     border-bottom: 1px solid #111111;
-    max-height: 45vh;
+    max-height: 220px;
+  }
+
+  .item {
+    padding: 9px 12px;
+  }
+
+  .cal-article {
+    padding: 8px 12px;
+  }
+
+  .reader {
+    padding: 14px 4px;
   }
 }

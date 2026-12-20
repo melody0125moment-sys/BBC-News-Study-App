@@ -179,9 +179,10 @@
             ? String(a.studied_at).split(',').map(s => formatDateDisplay(s)).filter(Boolean).join(', ')
             : '';
           const subMeta = [pub ? `公開: ${pub}` : '', studied ? `学習: ${studied}` : ''].filter(Boolean).join(' / ');
+          const displayTitle = a.title_ja || a.title || '(no title)';
           return `
             <div class="item ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}">
-              <div>${escapeHtml(a.title || '(no title)')}</div>
+              <div class="item-title">${escapeHtml(displayTitle)}</div>
               <small>${escapeHtml(subMeta || a.status || '')}</small>
             </div>
           `;
