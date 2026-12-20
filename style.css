@@ -278,7 +278,20 @@ button:disabled {
 .reader-toolbar {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-bottom: 12px;
+}
+
+.danger-btn {
+  background: #ffffff;
+  color: #c62828;
+  border: 1px solid #c62828;
+}
+
+.danger-btn:hover {
+  background: #c62828;
+  color: #ffffff;
+  border-color: #c62828;
 }
 
 .article-title {
@@ -364,6 +377,47 @@ button:disabled {
 
 .item.active small {
   color: #d4d4d4;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 17, 17, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.modal-backdrop.hidden {
+  display: none;
+}
+
+.modal {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border: 2px solid #111111;
+  padding: 20px;
+}
+
+.modal-title {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+}
+
+.modal-desc {
+  margin: 0 0 18px 0;
+  font-size: 13px;
+  color: #333333;
+  word-break: break-word;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 @media (max-width: 820px) {

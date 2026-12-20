@@ -46,6 +46,17 @@
     </div>
   </main>
 
+  <div class="modal-backdrop hidden" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal">
+      <h3 class="modal-title" id="deleteModalTitle">記事を削除しますか？</h3>
+      <p class="modal-desc" id="deleteModalTarget"></p>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="cancelDeleteBtn">キャンセル</button>
+        <button type="button" class="danger-btn" id="confirmDeleteBtn">削除する</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwuuD30m1OahaPd16OFVLeRpc_RhXBe2uqcAoNVP-VBdalFd7kPNyXDUOta6I6YEALnrQ/exec';
     let articles = [];
@@ -58,6 +69,7 @@
     let searchQuery = '';
     let importingFromBookmarklet = false;
     let isSubmitting = false;
+    let pendingDeleteItem = null;
 
     document.getElementById('ingestForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -372,6 +384,7 @@
       el.innerHTML = `
         <div class="reader-toolbar">
           <button class="secondary" id="toggleJaBtn" type="button">日本語訳: ${showJa ? '表示' : '非表示'}</button>
+          <button class="danger-btn" id="openDeleteBtn" type="button">削除</button>
         </div>
 
         <h2 class="article-title">${escapeHtml(item.title || '')}</h2>
@@ -398,6 +411,10 @@
       document.getElementById('toggleJaBtn').addEventListener('click', () => {
         showJa = !showJa;
         renderReader();
+      });
+
+      document.getElementById('openDeleteBtn').addEventListener('click', () => {
+        openDeleteModal(item);
       });
 
       document.getElementById('recordStudyBtn').addEventListener('click', async () => {
@@ -427,6 +444,57 @@
         }
       });
     }
+
+    function openDeleteModal(item) {
+      pendingDeleteItem = item;
+      const titleText = item.title_ja || item.title || '(no title)';
+      document.getElementById('deleteModalTarget').textContent = `「${titleText}」を削除します。`;
+      document.getElementById('confirmDeleteBtn').disabled = false;
+      document.getElementById('deleteModal').classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteItem = null;
+      document.getElementById('deleteModal').classList.add('hidden');
+    }
+
+    document.getElementById('cancelDeleteBtn').addEventListener('click', closeDeleteModal);
+
+    document.getElementById('deleteModal').addEventListener('click', (e) => {
+      if (e.target.id === 'deleteModal') closeDeleteModal();
+    });
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+      if (!pendingDeleteItem) return;
+      const target = pendingDeleteItem;
+      const confirmBtn = document.getElementById('confirmDeleteBtn');
+      confirmBtn.disabled = true;
+      setStatus('記事を削除中...');
+
+      try {
+        const res = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'delete',
+            id: target.id
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || '削除失敗');
+
+        articles = articles.filter(a => String(a.id) !== String(target.id));
+        if (String(currentId) === String(target.id)) {
+          currentId = articles.length ? articles[0].id : null;
+        }
+        closeDeleteModal();
+        setStatus('記事を削除しました');
+        renderSidebar();
+        renderReader();
+      } catch (err) {
+        setStatus('エラー: ' + err.message);
+        confirmBtn.disabled = false;
+      }
+    });
 
     function getTodayISO() {
       const d = new Date();
