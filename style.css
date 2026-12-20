@@ -282,13 +282,14 @@ button:disabled {
   margin-bottom: 12px;
 }
 
-.danger-btn {
+button.danger-btn {
   background: #ffffff;
   color: #c62828;
   border: 1px solid #c62828;
 }
 
-.danger-btn:hover {
+button.danger-btn:hover,
+button.danger-btn:focus-visible {
   background: #c62828;
   color: #ffffff;
   border-color: #c62828;
