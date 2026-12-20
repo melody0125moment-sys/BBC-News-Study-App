@@ -76,6 +76,20 @@
     let isSubmitting = false;
     let pendingDeleteItem = null;
 
+    const NOISE_LINE_PATTERNS = [
+      /^sign up for our .+ newsletter\b/i,
+      /^sign up here\.?$/i,
+      /^outside the uk\??$/i,
+      /^follow bbc\b/i,
+      /^get the bbc app\b/i
+    ];
+
+    function isNoiseSentence(line) {
+      const s = String(line || '').trim();
+      if (!s) return true;
+      return NOISE_LINE_PATTERNS.some(re => re.test(s));
+    }
+
     document.getElementById('ingestForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (isSubmitting) return;
@@ -407,8 +421,21 @@
       }
       const openIndices = openJaMap.get(articleKey);
 
-      const enParas = String(item.en_sentences || '').split('\n').filter(Boolean);
-      const jaParas = String(item.ja_sentences || '').split('\n').filter(Boolean);
+      const rawEnParas = String(item.en_sentences || '').split('\n');
+      const rawJaParas = String(item.ja_sentences || '').split('\n');
+      const rawMaxLen = Math.max(rawEnParas.length, rawJaParas.length);
+
+      const enParas = [];
+      const jaParas = [];
+      for (let i = 0; i < rawMaxLen; i++) {
+        const enLine = (rawEnParas[i] || '').trim();
+        const jaLine = (rawJaParas[i] || '').trim();
+        if (!enLine && !jaLine) continue;
+        if (isNoiseSentence(enLine)) continue;
+        enParas.push(enLine);
+        jaParas.push(jaLine);
+      }
+
       const maxLen = Math.max(enParas.length, jaParas.length);
       const allOpen = maxLen > 0 && openIndices.size >= maxLen;
 
@@ -465,8 +492,7 @@
 
         <div class="links">
           <span>公開日: <strong>${escapeHtml(pubStr)}</strong></span>
-          ${item.en_url ? `<a href="${escapeAttr(item.en_url)}" target="_blank" rel="noopener">記事を開く</a>` : ''}
-          ${item.ja_url ? `<a href="${escapeAttr(item.ja_url)}" target="_blank" rel="noopener">JA記事を開く</a>` : ''}
+          ${item.en_url ? `<a href="${escapeAttr(item.en_url)}" target="_blank" rel="noopener">EN記事を開く</a>` : ''}
         </div>
 
         <div class="study-tracker">
