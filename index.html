@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BBC Study Reader</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">BBC STUDY</div>
+  </header>
+
+  <main>
+    <details class="fallback-box" id="fallbackBox">
+      <summary>手動入力（ブックマークレットが使えないとき用）</summary>
+      <form class="ingest" id="ingestForm">
+        <div class="ingest-meta">
+          <input id="titleInput" type="text" placeholder="記事タイトル（任意・空欄なら1文目を自動設定）" />
+          <input id="enUrlInput" type="url" placeholder="英語記事URL（任意）" />
+          <input id="publishedAtInput" type="date" title="記事公開日（任意）" />
+        </div>
+        <textarea id="enTextInput" placeholder="英語の本文をここに貼り付け（ブックマークレットで自動入力・送信）" required></textarea>
+      </form>
+    </details>
+
+    <div class="meta status-bar" id="statusBar"></div>
+
+    <section class="controls-bar">
+      <input id="searchInput" type="search" placeholder="記事を検索（英題・和訳・本文・日付）" />
+      <div class="view-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-view="list">記事一覧</button>
+        <button type="button" class="tab-btn" data-view="study-cal">学習日カレンダー</button>
+        <button type="button" class="tab-btn" data-view="pub-cal">公開日カレンダー</button>
+      </div>
+    </section>
+
+    <div class="layout">
+      <aside class="sidebar" id="sidebarPanel">
+        <div class="list" id="articleList"></div>
+        <div class="cal-list hidden" id="calendarList"></div>
+      </aside>
+      <section class="reader" id="reader">記事を選択してください</section>
+    </div>
+  </main>
+
+  <script>
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwuuD30m1OahaPd16OFVLeRpc_RhXBe2uqcAoNVP-VBdalFd7kPNyXDUOta6I6YEALnrQ/exec';
+    let articles = [];
+    let showJa = true;
+    let currentId = null;
+    let currentView = 'list'; // 'list' | 'study-cal' | 'pub-cal'
+    let selectedYear = 'all';  // 'all' | 'YYYY'
+    let selectedMonth = 'all'; // 'all' | 'MM'
+    let showUnsetOnly = false;
+    let searchQuery = '';
+    let importingFromBookmarklet = false;
+    let isSubmitting = false;
+
+    document.getElementById('ingestForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isSubmitting) return;
+
+      const payload = {
+        action: 'create',
+        title: document.getElementById('titleInput').value.trim(),
+        en_url: document.getElementById('enUrlInput').value.trim(),
+        published_at: document.getElementById('publishedAtInput').value.trim(),
+        en_text: document.getElementById('enTextInput').value.trim()
+      };
+      if (!payload.en_text) return;
+
+      isSubmitting = true;
+      setStatus('タイトル・本文の一文分割＆自動翻訳中...');
+
+      try {
+        const res = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || '失敗');
+
+        currentId = data.id;
+        document.getElementById('titleInput').value = '';
+        document.getElementById('enUrlInput').value = '';
+        document.getElementById('publishedAtInput').value = '';
+        document.getElementById('enTextInput').value = '';
+        setStatus(`完了 (${data.sentence_count}文 / engine: ${data.engine})`);
+        await loadList();
+      } catch (err) {
+        document.getElementById('fallbackBox').open = true;
+        setStatus('エラー: ' + err.message);
+      } finally {
+        isSubmitting = false;
+      }
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderSidebar();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentView = btn.dataset.view;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        selectedYear = 'all';
+        selectedMonth = 'all';
+        showUnsetOnly = false;
+        renderSidebar();
+      });
+    });
+
+    async function loadList() {
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.startsWith('YOUR_')) {
+        setStatus('GAS_WEB_APP_URL を設定してください');
+        return;
+      }
+      const res = await fetch(`${GAS_WEB_APP_URL}?action=list`);
+      const data = await res.json();
+      articles = sortArticlesNewestFirst(data.items || []);
+      renderSidebar();
+      if (articles.length && !currentId) currentId = articles[0].id;
+      renderReader();
+    }
+
+    function sortArticlesNewestFirst(list) {
+      return [...list].sort((a, b) => {
+        const timeA = Date.parse(a.created_at || '') || 0;
+        const timeB = Date.parse(b.created_at || '') || 0;
+        if (timeA !== timeB) return timeB - timeA;
+        return Number(b.id || 0) - Number(a.id || 0);
+      });
+    }
+
+    function getFilteredArticles() {
+      if (!searchQuery) return articles;
+      return articles.filter(a => {
+        const hay = [
+          a.title,
+          a.title_ja,
+          a.en_sentences,
+          a.ja_sentences,
+          a.published_at,
+          a.studied_at
+        ].map(v => String(v || '').toLowerCase()).join(' ');
+        return hay.includes(searchQuery);
+      });
+    }
+
+    function getCalendarEntries(filtered, isStudy) {
+      const entries = [];
+      for (const a of filtered) {
+        const rawDates = isStudy
+          ? String(a.studied_at || '').split(',').map(s => formatDateDisplay(s)).filter(Boolean)
+          : [formatDateDisplay(a.published_at)].filter(Boolean);
+
+        const datesToUse = rawDates.length ? rawDates : ['未設定'];
+        for (const d of datesToUse) {
+          entries.push({ dateKey: d, article: a });
+        }
+      }
+      return entries;
+    }
+
+    function renderSidebar() {
+      const listEl = document.getElementById('articleList');
+      const calEl = document.getElementById('calendarList');
+      const filtered = getFilteredArticles();
+
+      if (currentView === 'list') {
+        listEl.classList.remove('hidden');
+        calEl.classList.add('hidden');
+
+        listEl.innerHTML = filtered.map(a => {
+          const pub = formatDateDisplay(a.published_at);
+          const studied = a.studied_at
+            ? String(a.studied_at).split(',').map(s => formatDateDisplay(s)).filter(Boolean).join(', ')
+            : '';
+          const subMeta = [pub ? `公開: ${pub}` : '', studied ? `学習: ${studied}` : ''].filter(Boolean).join(' / ');
+          return `
+            <div class="item ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}">
+              <div>${escapeHtml(a.title || '(no title)')}</div>
+              <small>${escapeHtml(subMeta || a.status || '')}</small>
+            </div>
+          `;
+        }).join('') || '<div class="empty-msg">該当する記事がありません</div>';
+
+        bindItemClicks(listEl);
+        return;
+      }
+
+      listEl.classList.add('hidden');
+      calEl.classList.remove('hidden');
+
+      const isStudy = currentView === 'study-cal';
+      const allEntries = getCalendarEntries(filtered, isStudy);
+
+      const yearSet = new Set();
+      const monthSet = new Set();
+      let unsetCount = 0;
+
+      for (const e of allEntries) {
+        if (e.dateKey === '未設定') {
+          unsetCount++;
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(e.dateKey)) {
+          yearSet.add(e.dateKey.slice(0, 4));
+          if (selectedYear === 'all' || selectedYear === e.dateKey.slice(0, 4)) {
+            monthSet.add(e.dateKey.slice(5, 7));
+          }
+        }
+      }
+
+      const years = [...yearSet].sort((a, b) => a.localeCompare(b));
+      const months = [...monthSet].sort((a, b) => a.localeCompare(b));
+
+      if (selectedYear !== 'all' && !years.includes(selectedYear)) {
+        selectedYear = 'all';
+      }
+      if (selectedMonth !== 'all' && !months.includes(selectedMonth)) {
+        selectedMonth = 'all';
+      }
+
+      const filteredEntries = showUnsetOnly
+        ? allEntries.filter(e => e.dateKey === '未設定')
+        : allEntries.filter(e => {
+            if (e.dateKey === '未設定') return false;
+            const y = e.dateKey.slice(0, 4);
+            const m = e.dateKey.slice(5, 7);
+            const yearOk = selectedYear === 'all' || y === selectedYear;
+            const monthOk = selectedMonth === 'all' || m === selectedMonth;
+            return yearOk && monthOk;
+          });
+
+      const grouped = new Map();
+      for (const e of filteredEntries) {
+        if (!grouped.has(e.dateKey)) grouped.set(e.dateKey, []);
+        grouped.get(e.dateKey).push(e.article);
+      }
+
+      const sortedDates = [...grouped.keys()].sort((a, b) => a.localeCompare(b));
+
+      const yearOptions = [
+        '<option value="all">すべて</option>',
+        ...years.map(y => `<option value="${y}">${y}</option>`)
+      ].join('');
+
+      const monthOptions = [
+        '<option value="all">すべて</option>',
+        ...months.map(m => `<option value="${m}">${Number(m)}</option>`)
+      ].join('');
+
+      const pickerHeaderHtml = `
+        <div class="cal-month cal-picker-bar">
+          <label class="cal-select-unit">
+            <select id="calYearSelect" aria-label="年を選択">${yearOptions}</select>
+            <span>年</span>
+          </label>
+          <label class="cal-select-unit">
+            <select id="calMonthSelect" aria-label="月を選択">${monthOptions}</select>
+            <span>月</span>
+          </label>
+          <button type="button" class="cal-unset-btn ${showUnsetOnly ? 'active' : ''}" id="calUnsetBtn">
+            未設定${unsetCount ? ` (${unsetCount})` : ''}
+          </button>
+        </div>
+      `;
+
+      let currentSubHeader = '';
+      const rowsHtml = sortedDates.map(dateKey => {
+        const isValidDate = /^\d{4}-\d{2}-\d{2}$/.test(dateKey);
+        const ym = isValidDate ? dateKey.slice(0, 7) : '';
+        const subHeaderText = isValidDate
+          ? `${dateKey.slice(0, 4)}年${Number(dateKey.slice(5, 7))}月`
+          : '';
+        const dayLabel = isValidDate
+          ? String(Number(dateKey.slice(8, 10)))
+          : dateKey;
+
+        const showSubHeader = !showUnsetOnly
+          && (selectedYear === 'all' || selectedMonth === 'all')
+          && ym
+          && ym !== currentSubHeader;
+        if (ym) currentSubHeader = ym;
+
+        const subHeaderHtml = showSubHeader
+          ? `<div class="cal-submonth">${subHeaderText}</div>`
+          : '';
+
+        const itemsHtml = grouped.get(dateKey).map(a => `
+          <div class="cal-article ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}">
+            ${escapeHtml(a.title || '(no title)')}
+          </div>
+        `).join('');
+
+        return `
+          ${subHeaderHtml}
+          <div class="cal-row">
+            <div class="cal-day">${escapeHtml(dayLabel)}</div>
+            <div class="cal-items">${itemsHtml}</div>
+          </div>
+        `;
+      }).join('');
+
+      calEl.innerHTML = pickerHeaderHtml + (rowsHtml || '<div class="empty-msg">該当する記事がありません</div>');
+
+      const yearSel = document.getElementById('calYearSelect');
+      const monthSel = document.getElementById('calMonthSelect');
+      const unsetBtn = document.getElementById('calUnsetBtn');
+      yearSel.value = selectedYear;
+      monthSel.value = selectedMonth;
+
+      yearSel.addEventListener('change', (e) => {
+        selectedYear = e.target.value;
+        showUnsetOnly = false;
+        renderSidebar();
+      });
+
+      monthSel.addEventListener('change', (e) => {
+        selectedMonth = e.target.value;
+        showUnsetOnly = false;
+        renderSidebar();
+      });
+
+      unsetBtn.addEventListener('click', () => {
+        showUnsetOnly = !showUnsetOnly;
+        renderSidebar();
+      });
+
+      bindItemClicks(calEl);
+    }
+
+    function bindItemClicks(container) {
+      container.querySelectorAll('[data-id]').forEach(node => {
+        node.addEventListener('click', () => {
+          currentId = node.dataset.id;
+          renderSidebar();
+          renderReader();
+        });
+      });
+    }
+
+    function renderReader() {
+      const el = document.getElementById('reader');
+      const item = articles.find(a => String(a.id) === String(currentId));
+      if (!item) { el.textContent = '記事を選択してください'; return; }
+
+      const enParas = String(item.en_sentences || '').split('\n').filter(Boolean);
+      const jaParas = String(item.ja_sentences || '').split('\n').filter(Boolean);
+      const maxLen = Math.max(enParas.length, jaParas.length);
+
+      let blocksHtml = '';
+      for (let i = 0; i < maxLen; i++) {
+        blocksHtml += `
+          <div class="block">
+            <div class="en">${escapeHtml(enParas[i] || '')}</div>
+            ${showJa ? `<div class="ja">${escapeHtml(jaParas[i] || '')}</div>` : ''}
+          </div>
+        `;
+      }
+
+      const pubStr = formatDateDisplay(item.published_at) || '未設定';
+      const studiedStr = item.studied_at
+        ? String(item.studied_at).split(',').map(s => formatDateDisplay(s)).filter(Boolean).join(', ')
+        : '未記録';
+      const todayStr = getTodayISO();
+
+      el.innerHTML = `
+        <div class="reader-toolbar">
+          <button class="secondary" id="toggleJaBtn" type="button">日本語訳: ${showJa ? '表示' : '非表示'}</button>
+        </div>
+
+        <h2 class="article-title">${escapeHtml(item.title || '')}</h2>
+        ${(showJa && item.title_ja) ? `<div class="article-title-ja">${escapeHtml(item.title_ja)}</div>` : ''}
+
+        <div class="links">
+          <span>公開日: <strong>${escapeHtml(pubStr)}</strong></span>
+          ${item.en_url ? `<a href="${escapeAttr(item.en_url)}" target="_blank" rel="noopener">EN記事を開く</a>` : ''}
+          ${item.ja_url ? `<a href="${escapeAttr(item.ja_url)}" target="_blank" rel="noopener">JA記事を開く</a>` : ''}
+        </div>
+
+        <div class="study-tracker">
+          <span class="study-label">勉強した日: <strong>${escapeHtml(studiedStr)}</strong></span>
+          <div class="study-controls">
+            <input type="date" id="studyDateInput" value="${todayStr}" />
+            <button type="button" class="secondary" id="recordStudyBtn">記録する</button>
+          </div>
+        </div>
+
+        <div class="meta">${escapeHtml(item.note || '')}</div>
+        ${blocksHtml || '<div>本文データなし（statusを確認してください）</div>'}
+      `;
+
+      document.getElementById('toggleJaBtn').addEventListener('click', () => {
+        showJa = !showJa;
+        renderReader();
+      });
+
+      document.getElementById('recordStudyBtn').addEventListener('click', async () => {
+        const dateVal = document.getElementById('studyDateInput').value;
+        if (!dateVal) return;
+        const btn = document.getElementById('recordStudyBtn');
+        btn.disabled = true;
+        setStatus('勉強した日を記録中...');
+        try {
+          const res = await fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'update_study_date',
+              id: item.id,
+              studied_at: dateVal
+            })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || '更新失敗');
+          item.studied_at = data.studied_at;
+          setStatus(`勉強日を記録しました (${dateVal})`);
+          renderSidebar();
+          renderReader();
+        } catch (err) {
+          setStatus('エラー: ' + err.message);
+          btn.disabled = false;
+        }
+      });
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateDisplay(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      return s;
+    }
+
+    window.addEventListener('focus', () => {
+      tryImportFromClipboard();
+    });
+
+    async function tryImportFromClipboard() {
+      const params = new URLSearchParams(location.search);
+      if (params.get('import') !== '1' || importingFromBookmarklet) return;
+      importingFromBookmarklet = true;
+
+      try {
+        const raw = await navigator.clipboard.readText();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.__bbc_study) {
+          importingFromBookmarklet = false;
+          return;
+        }
+
+        history.replaceState(null, '', location.pathname);
+
+        document.getElementById('titleInput').value = parsed.title || '';
+        document.getElementById('enUrlInput').value = parsed.en_url || '';
+        document.getElementById('publishedAtInput').value = parsed.published_at || '';
+        document.getElementById('enTextInput').value = parsed.en_text || '';
+
+        document.getElementById('ingestForm').requestSubmit();
+      } catch (e) {
+        importingFromBookmarklet = false;
+        document.getElementById('fallbackBox').open = true;
+        setStatus('クリップボード読取がブロックされました。Ctrl+Vで貼り付けてください');
+      }
+    }
+
+    function setStatus(msg) { document.getElementById('statusBar').textContent = msg; }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function escapeAttr(s) { return /^https?:\/\//i.test(s) ? escapeHtml(s) : '#'; }
+
+    loadList();
+    tryImportFromClipboard();
+  </script>
+</body>
+</html>
