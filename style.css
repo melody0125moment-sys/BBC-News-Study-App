@@ -665,3 +665,16 @@ button.danger-btn:focus-visible {
     padding: 14px 4px;
   }
 }
+
+/* スマホでの入力時オートズーム防止（iOS Safari は 16px 以上で拡大しない） */
+@media (max-width: 768px) {
+  #enUrlInput,
+  #searchInput,
+  input[type="text"],
+  input[type="url"],
+  input[type="search"],
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
