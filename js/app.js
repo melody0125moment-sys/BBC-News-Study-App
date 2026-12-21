@@ -287,26 +287,28 @@ async function tryImportFromClipboard() {
 document.getElementById('ingestForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (isSubmitting) return;
+
   const enUrlInput = document.getElementById('enUrlInput');
   const submitBtn = document.getElementById('ingestSubmitBtn');
-  const enUrl = enUrlInput ? enUrlInput.value.trim() : '';
+  const enUrl = (enUrlInput?.value || '').trim();
   if (!enUrl) return;
 
   isSubmitting = true;
   if (submitBtn) submitBtn.disabled = true;
+
   try {
     const data = await createArticle({
-      title: '',
+      title: (document.getElementById('titleInput')?.value || '').trim(),
       en_url: enUrl,
-      published_at: '',
-      en_text: ''
+      published_at: (document.getElementById('publishedAtInput')?.value || '').trim(),
+      en_text: (document.getElementById('enTextInput')?.value || '').trim()
     });
     if (!data || !data.ok) {
       console.warn('URL登録に失敗:', data && data.error);
       return;
     }
     currentId = data.id;
-    enUrlInput.value = '';
+    if (enUrlInput) enUrlInput.value = '';
     await loadList();
   } catch (err) {
     console.warn('URL登録エラー:', err);
