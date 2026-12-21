@@ -240,7 +240,7 @@ export function renderReader({
     ${blocksHtml || '<div>本文データなし（statusを確認してください）</div>'}
   `;
 
- const rerender = () => renderReader({
+  const rerender = () => renderReader({
     item,
     openJaMap,
     onSelectUpdated,
@@ -271,11 +271,18 @@ export function renderReader({
   });
 
   el.querySelectorAll('.bookmark-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      toggleBookmark(articleKey, Number(btn.dataset.blockIndex));
-      onBookmarkChange?.();
-      rerender();
+      if (btn.disabled) return;
+      const idx = Number(btn.dataset.blockIndex);
+      btn.disabled = true;
+      try {
+        await toggleBookmark(articleKey, idx, enParas[idx] || '');
+        onBookmarkChange?.();
+        rerender();
+      } finally {
+        btn.disabled = false;
+      }
     });
   });
 
