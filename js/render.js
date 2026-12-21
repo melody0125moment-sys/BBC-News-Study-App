@@ -206,10 +206,14 @@ export function renderReader({
   }
 
   const pubStr = formatDateDisplay(item.published_at) || '未設定';
-  const studiedStr = item.studied_at
-    ? String(item.studied_at).split(',').map(s => formatDateDisplay(s)).filter(Boolean).join(', ')
-    : '未記録';
-  const todayStr = getTodayISO();
+  // 既存データに複数日や日付文字列が混ざっていても先頭の日付を取り出して表示・判定する
+  const rawStudiedFirst = String(item.studied_at || '').split(',')[0].trim();
+  const studiedDisplay = formatDateDisplay(rawStudiedFirst);
+  const hasStudiedDate = Boolean(studiedDisplay);
+  const studiedStr = studiedDisplay || '未記録';
+  // すでに学習日が入っていれば「変更する」、未記録なら「記録する」に切り替える
+  const studyBtnLabel = hasStudiedDate ? '変更する' : '記録する';
+  const inputDateValue = /^\d{4}-\d{2}-\d{2}$/.test(studiedDisplay) ? studiedDisplay : getTodayISO();
 
   el.innerHTML = `
     <div class="reader-toolbar">
@@ -229,10 +233,10 @@ export function renderReader({
     </div>
 
     <div class="study-tracker">
-      <span class="study-label">勉強した日: <strong>${escapeHtml(studiedStr)}</strong></span>
+      <span class="study-label">学習した日: <strong>${escapeHtml(studiedStr)}</strong></span>
       <div class="study-controls">
-        <input type="date" id="studyDateInput" value="${todayStr}" />
-        <button type="button" class="secondary" id="recordStudyBtn">記録する</button>
+        <input type="date" id="studyDateInput" value="${inputDateValue}" />
+        <button type="button" class="secondary" id="recordStudyBtn">${studyBtnLabel}</button>
       </div>
     </div>
 
@@ -380,6 +384,8 @@ export function renderReader({
       if (!data.ok) throw new Error(data.error || '更新失敗');
       item.studied_at = data.studied_at;
       onSelectUpdated?.();
+      // 更新後の学習日と「変更する」ボタン表示をすぐ反映する
+      rerender();
     } catch (_) {
       btn.disabled = false;
     }
