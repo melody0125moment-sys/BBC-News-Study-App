@@ -1,0 +1,23 @@
+.bookmark-btn {
+  background: transparent;
+  border: 0;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 2px 4px;
+  margin-right: 4px;
+  font-size: 13px;
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+.bookmark-btn.is-bookmarked {
+  color: #b91c1c;
+}
+
+@media (max-width: 820px) {
+  .bookmark-btn {
+    padding: 2px 3px;
+    margin-right: 2px;
+    font-size: 12px;
+  }
+}

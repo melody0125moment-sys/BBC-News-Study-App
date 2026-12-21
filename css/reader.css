@@ -1,0 +1,172 @@
+.reader {
+  padding: 16px 24px;
+  min-width: 0;
+}
+
+.reader-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.article-title {
+  margin: 0 0 6px 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.article-title-ja {
+  font-size: 15px;
+  color: #333333;
+  margin-bottom: 12px;
+}
+
+.links {
+  font-size: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: #444444;
+}
+
+.links a {
+  color: #111111;
+}
+
+.study-tracker {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border: 1px solid #111111;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: #fafafa;
+  font-size: 13px;
+}
+
+.study-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.study-controls input[type="date"] {
+  width: auto;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.study-controls button {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.block {
+  border-bottom: 1px solid #d4d4d4;
+  padding: 12px 0;
+}
+
+.block-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.block-head:hover {
+  background: #fafafa;
+}
+
+.en-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.en {
+  font-weight: 400;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.copy-line-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+  margin-left: 6px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: #777777;
+  font-size: 12px;
+  line-height: 1.7;
+  appearance: none;
+}
+
+.copy-line-btn:hover,
+.copy-line-btn:focus-visible {
+  background: transparent;
+  color: #111111;
+}
+
+.copy-line-btn:active,
+.copy-explain-btn:active,
+.copy-line-btn.is-copied,
+.copy-explain-btn.is-copied {
+  color: #111111;
+  background: transparent;
+}
+
+.toggle-indicator,
+.toggle-indicator-btn {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #555555;
+  font-size: 14px;
+  line-height: 1.7;
+  appearance: none;
+}
+
+.toggle-indicator-btn:hover,
+.toggle-indicator-btn:focus-visible {
+  background: transparent;
+  color: #111111;
+}
+
+.ja {
+  color: #333333;
+  font-size: 14px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-left: 2px solid #111111;
+  background: #fafafa;
+}
+
+@media (max-width: 820px) {
+  .reader {
+    padding: 14px 4px;
+  }
+
+  .reader-toolbar button {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .study-tracker {
+    align-items: stretch;
+  }
+
+  .study-controls input[type="date"] {
+    flex: 1 1 140px;
+  }
+}

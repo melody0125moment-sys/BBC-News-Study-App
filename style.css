@@ -597,6 +597,17 @@ button.danger-btn:focus-visible {
   display: none;
 }
 
+.bookmark-btn {
+  background: transparent;
+  border: none;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.bookmark-btn.is-bookmarked {
+  color: #b91c1c;
+}
+
 @media (max-width: 820px) {
   main {
     padding: 16px;
