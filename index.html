@@ -20,13 +20,9 @@
   <main>
     <details class="fallback-box" id="fallbackBox">
       <summary>手動入力（ブックマークレットが使えないとき用）</summary>
-      <form class="ingest" id="ingestForm">
-        <div class="ingest-meta">
-          <input id="titleInput" type="text" placeholder="記事タイトル（任意・空欄なら1文目を自動設定）" />
-          <input id="enUrlInput" type="url" placeholder="英語記事URL（任意）" />
-          <input id="publishedAtInput" type="date" title="記事公開日（任意）" />
-        </div>
-        <textarea id="enTextInput" placeholder="英語の本文をここに貼り付け（ブックマークレットで自動入力・送信）" required></textarea>
+      <form class="ingest ingest-url-only" id="ingestForm">
+        <input id="enUrlInput" type="url" placeholder="英語記事URLを入力" required />
+        <button type="submit" id="ingestSubmitBtn">登録</button>
       </form>
     </details>
 

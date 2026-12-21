@@ -269,10 +269,14 @@ async function tryImportFromClipboard() {
       return;
     }
     history.replaceState(null, '', location.pathname);
-    document.getElementById('titleInput').value = parsed.title || '';
-    document.getElementById('enUrlInput').value = parsed.en_url || '';
-    document.getElementById('publishedAtInput').value = parsed.published_at || '';
-    document.getElementById('enTextInput').value = parsed.en_text || '';
+    const urlEl = document.getElementById('enUrlInput');
+    if (urlEl) urlEl.value = parsed.en_url || '';
+    const titleEl = document.getElementById('titleInput');
+    if (titleEl) titleEl.value = parsed.title || '';
+    const pubEl = document.getElementById('publishedAtInput');
+    if (pubEl) pubEl.value = parsed.published_at || '';
+    const textEl = document.getElementById('enTextInput');
+    if (textEl) textEl.value = parsed.en_text || '';
     document.getElementById('ingestForm').requestSubmit();
   } catch (_) {
     importingFromBookmarklet = false;
@@ -283,27 +287,32 @@ async function tryImportFromClipboard() {
 document.getElementById('ingestForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (isSubmitting) return;
-  const payload = {
-    title: document.getElementById('titleInput').value.trim(),
-    en_url: document.getElementById('enUrlInput').value.trim(),
-    published_at: document.getElementById('publishedAtInput').value.trim(),
-    en_text: document.getElementById('enTextInput').value.trim()
-  };
-  if (!payload.en_text) return;
+  const enUrlInput = document.getElementById('enUrlInput');
+  const submitBtn = document.getElementById('ingestSubmitBtn');
+  const enUrl = enUrlInput ? enUrlInput.value.trim() : '';
+  if (!enUrl) return;
+
   isSubmitting = true;
+  if (submitBtn) submitBtn.disabled = true;
   try {
-    const data = await createArticle(payload);
-    if (!data.ok) throw new Error(data.error || '失敗');
+    const data = await createArticle({
+      title: '',
+      en_url: enUrl,
+      published_at: '',
+      en_text: ''
+    });
+    if (!data || !data.ok) {
+      console.warn('URL登録に失敗:', data && data.error);
+      return;
+    }
     currentId = data.id;
-    document.getElementById('titleInput').value = '';
-    document.getElementById('enUrlInput').value = '';
-    document.getElementById('publishedAtInput').value = '';
-    document.getElementById('enTextInput').value = '';
+    enUrlInput.value = '';
     await loadList();
-  } catch (_) {
-    document.getElementById('fallbackBox').open = true;
+  } catch (err) {
+    console.warn('URL登録エラー:', err);
   } finally {
     isSubmitting = false;
+    if (submitBtn) submitBtn.disabled = false;
   }
 });
 
