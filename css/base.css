@@ -414,7 +414,9 @@ button.danger-btn:focus-visible {
   min-height: 38px;
   padding: 6px 10px;
   line-height: 1.2;
+  /* 標準プロパティも併記して css(vendorPrefix) 警告を消す */
   -webkit-appearance: none;
+  appearance: none;
 }
 
 .study-controls button {
