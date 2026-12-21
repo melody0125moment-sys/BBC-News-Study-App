@@ -1,5 +1,5 @@
 import { createArticle, deleteArticle, fetchArticles, GAS_WEB_APP_URL } from './api.js';
-import { removeBookmark } from './bookmarks.js';
+import { getAllBookmarks, getBookmarkIndex, removeBookmark } from './bookmarks.js';
 import { clearArticleExplain } from './explain.js';
 import { escapeHtml, formatDateDisplay, renderReader } from './render.js';
 
@@ -60,6 +60,21 @@ function formatArticleMeta(a) {
   return [pub ? `公開: ${pub}` : '', studied ? `学習: ${studied}` : ''].filter(Boolean).join(' / ');
 }
 
+function renderSidebarBookmarkIcon(articleId) {
+  const idx = getBookmarkIndex(articleId);
+  if (idx === null) return '';
+  return `<i class="fa-solid fa-bookmark sidebar-bookmark-icon" title="${idx + 1}文目にブックマーク" aria-hidden="true"></i>`;
+}
+
+function scrollToBookmarkedBlock(sentenceIndex) {
+  requestAnimationFrame(() => {
+    const target = document.querySelector(`[data-block-index="${sentenceIndex}"]`);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+}
+
 function bindItemClicks(container) {
   container.querySelectorAll('[data-id]').forEach(node => {
     node.addEventListener('click', () => {
@@ -75,6 +90,40 @@ function renderSidebar() {
   const calEl = document.getElementById('calendarList');
   const filtered = getFilteredArticles();
 
+  if (currentView === 'bookmarks') {
+    listEl.classList.remove('hidden');
+    calEl.classList.add('hidden');
+    const articleMap = new Map(filtered.map(a => [String(a.id), a]));
+    const bookmarkedEntries = getAllBookmarks()
+      .map(entry => ({ ...entry, article: articleMap.get(entry.articleId) }))
+      .filter(entry => entry.article);
+
+    listEl.innerHTML = bookmarkedEntries.map(({ article: a, sentenceIndex }) => {
+      const subMeta = formatArticleMeta(a);
+      const displayTitle = a.title_ja || a.title || '(no title)';
+      const metaText = [`${sentenceIndex + 1}文目`, subMeta].filter(Boolean).join(' / ');
+      return `
+        <div class="item ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}" data-bm-index="${sentenceIndex}">
+          <div class="item-title">${renderSidebarBookmarkIcon(a.id)}${escapeHtml(displayTitle)}</div>
+          <small>${escapeHtml(metaText)}</small>
+        </div>
+      `;
+    }).join('') || '<div class="empty-msg">ブックマークはありません</div>';
+
+    listEl.querySelectorAll('[data-id]').forEach(node => {
+      node.addEventListener('click', () => {
+        currentId = node.dataset.id;
+        const sentenceIndex = Number(node.dataset.bmIndex);
+        renderSidebar();
+        renderCurrentReader();
+        if (Number.isInteger(sentenceIndex) && sentenceIndex >= 0) {
+          scrollToBookmarkedBlock(sentenceIndex);
+        }
+      });
+    });
+    return;
+  }
+
   if (currentView === 'list') {
     listEl.classList.remove('hidden');
     calEl.classList.add('hidden');
@@ -83,7 +132,7 @@ function renderSidebar() {
       const displayTitle = a.title_ja || a.title || '(no title)';
       return `
         <div class="item ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}">
-          <div class="item-title">${escapeHtml(displayTitle)}</div>
+          <div class="item-title">${renderSidebarBookmarkIcon(a.id)}${escapeHtml(displayTitle)}</div>
           <small>${escapeHtml(subMeta || a.status || '')}</small>
         </div>
       `;
@@ -152,7 +201,7 @@ function renderSidebar() {
       const subMeta = formatArticleMeta(a);
       return `
         <div class="cal-article ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}">
-          <div class="item-title">${escapeHtml(displayTitle)}</div>
+          <div class="item-title">${renderSidebarBookmarkIcon(a.id)}${escapeHtml(displayTitle)}</div>
           ${subMeta ? `<small>${escapeHtml(subMeta)}</small>` : ''}
         </div>
       `;
@@ -194,6 +243,7 @@ function renderCurrentReader() {
     item,
     openJaMap,
     onSelectUpdated: () => renderSidebar(),
+    onBookmarkChange: () => renderSidebar(),
     onOpenDelete: openDeleteModal,
     onStatus: setStatus
   });

@@ -135,6 +135,7 @@ export function renderReader({
   item,
   openJaMap,
   onSelectUpdated,
+  onBookmarkChange,
   onOpenDelete,
   onStatus
 }) {
@@ -239,7 +240,14 @@ export function renderReader({
     ${blocksHtml || '<div>本文データなし（statusを確認してください）</div>'}
   `;
 
-  const rerender = () => renderReader({ item, openJaMap, onSelectUpdated, onOpenDelete, onStatus });
+ const rerender = () => renderReader({
+    item,
+    openJaMap,
+    onSelectUpdated,
+    onBookmarkChange,
+    onOpenDelete,
+    onStatus
+  });
 
   el.querySelectorAll('.block-head').forEach(head => {
     const toggleBlock = () => {
@@ -266,6 +274,7 @@ export function renderReader({
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       toggleBookmark(articleKey, Number(btn.dataset.blockIndex));
+      onBookmarkChange?.();
       rerender();
     });
   });

@@ -23,6 +23,16 @@ export function getBookmarkIndex(articleId) {
   return Number.isInteger(v) && v >= 0 ? v : null;
 }
 
+export function getAllBookmarks() {
+  const list = [];
+  for (const [articleId, v] of bookmarksMap.entries()) {
+    if (Number.isInteger(v) && v >= 0) {
+      list.push({ articleId: String(articleId), sentenceIndex: v });
+    }
+  }
+  return list;
+}
+
 export function toggleBookmark(articleId, sentenceIndex) {
   const key = String(articleId);
   if (bookmarksMap.get(key) === sentenceIndex) {
