@@ -661,6 +661,8 @@
               method: 'POST',
               body: JSON.stringify({
                 action: 'explain_sentence',
+                article_id: item.id,
+                sentence_index: idx,
                 sentence: enParas[idx] || '',
                 context_ja: jaParas[idx] || ''
               })
