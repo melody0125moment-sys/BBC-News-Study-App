@@ -445,3 +445,11 @@ button.danger-btn:focus-visible {
     padding: 8px 12px;
   }
 }
+
+/* スマホ入力時の自動ズーム防止（既存ルールの後ろに置いて上書きを防止） */
+@media (max-width: 768px) {
+  #enUrlInput,
+  #searchInput {
+    font-size: 16px;
+  }
+}
