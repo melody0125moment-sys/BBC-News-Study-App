@@ -1,5 +1,5 @@
 import { createArticle, deleteArticle, fetchArticles, GAS_WEB_APP_URL } from './api.js';
-import { getAllBookmarks, getBookmarkIndex, removeBookmark } from './bookmarks.js';
+import { getAllBookmarks, getBookmarkIndex, removeBookmark, syncBookmarksFromServer } from './bookmarks.js';
 import { clearArticleExplain } from './explain.js';
 import { escapeHtml, formatDateDisplay, renderReader } from './render.js';
 
@@ -243,7 +243,10 @@ function renderCurrentReader() {
     item,
     openJaMap,
     onSelectUpdated: () => renderSidebar(),
-    onBookmarkChange: () => renderSidebar(),
+    onBookmarkChange: () => {
+      renderSidebar();
+      renderCurrentReader();
+    },
     onOpenDelete: openDeleteModal,
     onStatus: setStatus
   });
@@ -251,7 +254,10 @@ function renderCurrentReader() {
 
 async function loadList() {
   if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.startsWith('YOUR_')) return;
-  const data = await fetchArticles();
+  const [data] = await Promise.all([
+    fetchArticles(),
+    syncBookmarksFromServer()
+  ]);
   articles = sortArticlesNewestFirst(data.items || []);
   if (articles.length && !currentId) currentId = articles[0].id;
   renderSidebar();
@@ -324,12 +330,15 @@ document.getElementById('searchInput').addEventListener('input', (e) => {
 });
 
 document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
     currentView = btn.dataset.view;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
     selectedYear = 'all';
     selectedMonth = 'all';
     showUnsetOnly = false;
+    if (currentView === 'bookmarks') {
+      await syncBookmarksFromServer();
+    }
     renderSidebar();
   });
 });
@@ -354,7 +363,7 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async () =
     if (!data.ok) throw new Error(data.error || '削除失敗');
     articles = articles.filter(a => String(a.id) !== String(target.id));
     openJaMap.delete(String(target.id));
-    removeBookmark(target.id);
+    await removeBookmark(target.id);
     clearArticleExplain(target.id);
     if (String(currentId) === String(target.id)) currentId = articles.length ? articles[0].id : null;
     closeDeleteModal();
