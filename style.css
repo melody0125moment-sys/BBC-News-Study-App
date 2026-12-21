@@ -678,3 +678,15 @@ button.danger-btn:focus-visible {
     font-size: 16px;
   }
 }
+
+/* 1. 既存の指定より後ろに置いて上書きされにくくする */
+@media (max-width: 768px) {
+  #enUrlInput,
+  #searchInput,
+  #ingestForm input,
+  #ingestForm textarea,
+  #ingestForm select {
+    font-size: 16px;
+    line-height: 1.4; /* 縦幅が詰まって表示崩れするのを防ぐ */
+  }
+}
