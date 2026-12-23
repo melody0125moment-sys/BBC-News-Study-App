@@ -67,10 +67,6 @@ async function postBookmarkAction(payload) {
 
 const bookmarksMap = loadBookmarks();
 
-/**
- * スプレッドシート（GAS）から全端末共有のブックマーク一覧を取得して同期する。
- * app.js の初期ロード時に await syncBookmarksFromServer() を呼ぶと最新状態が反映される。
- */
 export async function syncBookmarksFromServer() {
   if (!hasValidApiUrl()) return getAllBookmarks();
   try {
@@ -105,13 +101,14 @@ export function getAllBookmarks() {
 }
 
 /**
- * ブックマークを追加/解除し、GASシートへ同期する。
- * 画面の即応性を保つため先にローカルを更新し、完了後にサーバー結果で再同期する。
+ * ローカル状態を即時トグルし、GASへの同期Promiseを返す。
+ * 画面反映を待たせず、通信完了後に onSynced で再描画できる。
  */
-export async function toggleBookmark(articleId, sentenceIndex, sentenceText = '') {
+export function toggleBookmarkImmediate(articleId, sentenceIndex, sentenceText = '', onSynced) {
   const key = String(articleId);
   const idx = Number(sentenceIndex);
   const prevIdx = bookmarksMap.get(key);
+  const nextBookmarked = prevIdx !== idx;
 
   if (prevIdx === idx) {
     bookmarksMap.delete(key);
@@ -120,21 +117,31 @@ export async function toggleBookmark(articleId, sentenceIndex, sentenceText = ''
   }
   saveBookmarks(bookmarksMap);
 
-  try {
-    const data = await postBookmarkAction({
-      action: 'toggle_bookmark',
-      article_id: key,
-      sentence_index: idx,
-      sentence: String(sentenceText || '')
-    });
-    if (Array.isArray(data?.bookmarks)) {
-      applyServerBookmarks(data.bookmarks);
+  const syncPromise = (async () => {
+    try {
+      const data = await postBookmarkAction({
+        action: 'toggle_bookmark',
+        article_id: key,
+        sentence_index: idx,
+        sentence: String(sentenceText || '')
+      });
+      if (Array.isArray(data?.bookmarks)) {
+        applyServerBookmarks(data.bookmarks);
+        onSynced?.(data);
+      }
+      return data;
+    } catch (err) {
+      console.warn('toggleBookmark sync failed:', err);
+      return null;
     }
-    return data;
-  } catch (err) {
-    console.warn('toggleBookmark sync failed:', err);
-    return null;
-  }
+  })();
+
+  return { bookmarked: nextBookmarked, syncPromise };
+}
+
+export async function toggleBookmark(articleId, sentenceIndex, sentenceText = '') {
+  const { syncPromise } = toggleBookmarkImmediate(articleId, sentenceIndex, sentenceText);
+  return syncPromise;
 }
 
 export async function removeBookmark(articleId) {

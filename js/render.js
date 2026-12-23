@@ -9,7 +9,7 @@ import {
   setExplainLoading,
   setExplainOpen
 } from './explain.js';
-import { getBookmarkIndex, toggleBookmark } from './bookmarks.js';
+import { getBookmarkIndex, toggleBookmark, toggleBookmarkImmediate } from './bookmarks.js';
 import { explainSentence, updateStudyDate } from './api.js';
 
 const NOISE_LINE_PATTERNS = [
@@ -275,18 +275,19 @@ export function renderReader({
   });
 
   el.querySelectorAll('.bookmark-btn').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (btn.disabled) return;
       const idx = Number(btn.dataset.blockIndex);
-      btn.disabled = true;
-      try {
-        await toggleBookmark(articleKey, idx, enParas[idx] || '');
+      // 通信完了を待たずに即座に画面へ反映し、サーバー同期後に最新化
+      toggleBookmarkImmediate(articleKey, idx, enParas[idx] || '', () => {
         onBookmarkChange?.();
-        rerender();
-      } finally {
-        btn.disabled = false;
-      }
+        const currentReader = document.getElementById('reader');
+        if (currentReader && currentReader.contains(btn)) {
+          rerender();
+        }
+      });
+      onBookmarkChange?.();
+      rerender();
     });
   });
 
