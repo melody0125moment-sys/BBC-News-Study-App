@@ -68,7 +68,7 @@ function renderSidebarBookmarkIcon(articleId) {
 
 function scrollToBookmarkedBlock(sentenceIndex) {
   requestAnimationFrame(() => {
-    const target = document.querySelector(`[data-block-index="${sentenceIndex}"]`);
+    const target = document.querySelector(`.block[data-block-index="${sentenceIndex}"]`);
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -114,6 +114,10 @@ function renderSidebar() {
       node.addEventListener('click', () => {
         currentId = node.dataset.id;
         const sentenceIndex = Number(node.dataset.bmIndex);
+        // ブックマーク一覧から移動した先では、日本語訳を閉じた状態にする
+        if (Number.isInteger(sentenceIndex) && sentenceIndex >= 0) {
+          openJaMap.get(String(currentId))?.delete(sentenceIndex);
+        }
         renderSidebar();
         renderCurrentReader();
         if (Number.isInteger(sentenceIndex) && sentenceIndex >= 0) {

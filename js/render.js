@@ -296,7 +296,8 @@ export function renderReader({
     jumpBtn.addEventListener('click', () => {
       const targetIdx = getBookmarkIndex(articleKey);
       if (targetIdx === null) return;
-      openIndices.add(targetIdx);
+      // ブックマークへ移動した先では、日本語訳を閉じた状態にする
+      openIndices.delete(targetIdx);
       rerender();
       const targetBlock = el.querySelector(`.block[data-block-index="${targetIdx}"]`);
       if (targetBlock) targetBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
