@@ -392,6 +392,33 @@ button.danger-btn:focus-visible {
   margin-left: auto;
 }
 
+.bbc-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 12px 12px;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+.bbc-links a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: #111111;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bbc-link-label {
+  font-weight: 600;
+}
+
+.bbc-link-url {
+  color: #555555;
+  word-break: break-all;
+}
+
 /* 学習日トラッカー：日付入力と「記録する」ボタンの高さ・横並びを揃える */
 .study-tracker {
   display: flex;
