@@ -5,7 +5,8 @@ import { escapeHtml, formatDateDisplay, renderReader } from './render.js';
 
 let articles = [];
 const openJaMap = new Map();
-let currentId = null;
+let currentKey = null;
+let pendingSelectArticleId = null;
 let currentView = 'list';
 let selectedYear = 'all';
 let selectedMonth = 'all';
@@ -76,9 +77,9 @@ function scrollToBookmarkedBlock(sentenceIndex) {
 }
 
 function bindItemClicks(container) {
-  container.querySelectorAll('[data-id]').forEach(node => {
+  container.querySelectorAll('[data-key]').forEach(node => {
     node.addEventListener('click', () => {
-      currentId = node.dataset.id;
+      currentKey = node.dataset.key;
       renderSidebar();
       renderCurrentReader();
     });
@@ -93,7 +94,10 @@ function renderSidebar() {
   if (currentView === 'bookmarks') {
     listEl.classList.remove('hidden');
     calEl.classList.add('hidden');
-    const articleMap = new Map(filtered.map(a => [String(a.id), a]));
+    const articleMap = new Map();
+    for (const a of filtered) {
+      if (!articleMap.has(String(a.id))) articleMap.set(String(a.id), a);
+    }
     const bookmarkedEntries = getAllBookmarks()
       .map(entry => ({ ...entry, article: articleMap.get(entry.articleId) }))
       .filter(entry => entry.article);
@@ -103,20 +107,20 @@ function renderSidebar() {
       const displayTitle = a.title_ja || a.title || '(no title)';
       const metaText = [`${sentenceIndex + 1}文目`, subMeta].filter(Boolean).join(' / ');
       return `
-        <div class="item ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}" data-bm-index="${sentenceIndex}">
+        <div class="item ${a._key === currentKey ? 'active' : ''}" data-id="${a.id}" data-key="${a._key}" data-bm-index="${sentenceIndex}">
           <div class="item-title">${renderSidebarBookmarkIcon(a.id)}${escapeHtml(displayTitle)}</div>
           <small>${escapeHtml(metaText)}</small>
         </div>
       `;
     }).join('') || '<div class="empty-msg">ブックマークはありません</div>';
 
-    listEl.querySelectorAll('[data-id]').forEach(node => {
+    listEl.querySelectorAll('[data-key]').forEach(node => {
       node.addEventListener('click', () => {
-        currentId = node.dataset.id;
+        currentKey = node.dataset.key;
         const sentenceIndex = Number(node.dataset.bmIndex);
         // ブックマーク一覧から移動した先では、日本語訳を閉じた状態にする
         if (Number.isInteger(sentenceIndex) && sentenceIndex >= 0) {
-          openJaMap.get(String(currentId))?.delete(sentenceIndex);
+          openJaMap.get(String(node.dataset.id))?.delete(sentenceIndex);
         }
         renderSidebar();
         renderCurrentReader();
@@ -135,7 +139,7 @@ function renderSidebar() {
       const subMeta = formatArticleMeta(a);
       const displayTitle = a.title_ja || a.title || '(no title)';
       return `
-        <div class="item ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}">
+        <div class="item ${a._key === currentKey ? 'active' : ''}" data-id="${a.id}" data-key="${a._key}">
           <div class="item-title">${renderSidebarBookmarkIcon(a.id)}${escapeHtml(displayTitle)}</div>
           <small>${escapeHtml(subMeta || a.status || '')}</small>
         </div>
@@ -204,7 +208,7 @@ function renderSidebar() {
       const displayTitle = a.title_ja || a.title || '(no title)';
       const subMeta = formatArticleMeta(a);
       return `
-        <div class="cal-article ${String(a.id) === String(currentId) ? 'active' : ''}" data-id="${a.id}">
+        <div class="cal-article ${a._key === currentKey ? 'active' : ''}" data-id="${a.id}" data-key="${a._key}">
           <div class="item-title">${renderSidebarBookmarkIcon(a.id)}${escapeHtml(displayTitle)}</div>
           ${subMeta ? `<small>${escapeHtml(subMeta)}</small>` : ''}
         </div>
@@ -242,7 +246,7 @@ function closeDeleteModal() {
 }
 
 function renderCurrentReader() {
-  const item = articles.find(a => String(a.id) === String(currentId));
+  const item = articles.find(a => a._key === currentKey);
   renderReader({
     item,
     openJaMap,
@@ -262,8 +266,24 @@ async function loadList() {
     fetchArticles(),
     syncBookmarksFromServer()
   ]);
-  articles = sortArticlesNewestFirst(data.items || []);
-  if (articles.length && !currentId) currentId = articles[0].id;
+  // 過去に重複した記事IDがあっても、クリックした記事そのものを開けるよう
+  // 一覧内だけの一意キーを付ける（ID自体の修復はGAS側で行う）
+  const occurrenceById = new Map();
+  const withKeys = (data.items || []).map(a => {
+    const idKey = String(a.id);
+    const occurrence = occurrenceById.get(idKey) || 0;
+    occurrenceById.set(idKey, occurrence + 1);
+    return { ...a, _key: `${idKey}#${occurrence}` };
+  });
+  articles = sortArticlesNewestFirst(withKeys);
+  if (pendingSelectArticleId !== null) {
+    const selected = articles.find(a => String(a.id) === String(pendingSelectArticleId));
+    if (selected) currentKey = selected._key;
+    pendingSelectArticleId = null;
+  }
+  if (articles.length && !articles.some(a => a._key === currentKey)) {
+    currentKey = articles[0]._key;
+  }
   renderSidebar();
   renderCurrentReader();
 }
@@ -317,7 +337,7 @@ document.getElementById('ingestForm').addEventListener('submit', async (e) => {
       console.warn('URL登録に失敗:', data && data.error);
       return;
     }
-    currentId = data.id;
+    pendingSelectArticleId = data.id;
     if (enUrlInput) enUrlInput.value = '';
     await loadList();
   } catch (err) {
@@ -365,11 +385,11 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async () =
   try {
     const data = await deleteArticle(target.id);
     if (!data.ok) throw new Error(data.error || '削除失敗');
-    articles = articles.filter(a => String(a.id) !== String(target.id));
+    articles = articles.filter(a => a._key !== target._key);
     openJaMap.delete(String(target.id));
     await removeBookmark(target.id);
     clearArticleExplain(target.id);
-    if (String(currentId) === String(target.id)) currentId = articles.length ? articles[0].id : null;
+    if (currentKey === target._key) currentKey = articles.length ? articles[0]._key : null;
     closeDeleteModal();
     renderSidebar();
     renderCurrentReader();
