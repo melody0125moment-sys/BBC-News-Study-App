@@ -69,11 +69,15 @@ const bookmarksMap = loadBookmarks();
 
 // 同期を直列化し、連打しても順番が入れ替わらないようにする
 let syncChain = Promise.resolve();
+let latestSyncSequence = 0;
 function enqueueBookmarkSync(payload, onSynced) {
+  const sequence = ++latestSyncSequence;
   syncChain = syncChain.then(async () => {
     try {
       const data = await postBookmarkAction(payload);
-      if (Array.isArray(data?.bookmarks)) {
+      // 後から別のブックマーク操作があった場合、この応答は古い状態なので
+      // 画面へ反映しない。反映すると、1か所目が遅れて色づいて見える。
+      if (sequence === latestSyncSequence && Array.isArray(data?.bookmarks)) {
         applyServerBookmarks(data.bookmarks);
         onSynced?.(data);
       }
