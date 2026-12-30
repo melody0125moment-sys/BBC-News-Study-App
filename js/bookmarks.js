@@ -67,8 +67,33 @@ async function postBookmarkAction(payload) {
 
 const bookmarksMap = loadBookmarks();
 
+// 同期を直列化し、連打しても順番が入れ替わらないようにする
+let syncChain = Promise.resolve();
+let latestSyncSequence = 0;
+function enqueueBookmarkSync(payload, onSynced) {
+  const sequence = ++latestSyncSequence;
+  syncChain = syncChain.then(async () => {
+    try {
+      const data = await postBookmarkAction(payload);
+      // 後から別のブックマーク操作があった場合、この応答は古い状態なので
+      // 画面へ反映しない。反映すると、1か所目が遅れて色づいて見える。
+      if (sequence === latestSyncSequence && Array.isArray(data?.bookmarks)) {
+        applyServerBookmarks(data.bookmarks);
+        onSynced?.(data);
+      }
+      return data;
+    } catch (err) {
+      console.warn('bookmark sync failed:', err);
+      return null;
+    }
+  });
+  return syncChain;
+}
+
 export async function syncBookmarksFromServer() {
   if (!hasValidApiUrl()) return getAllBookmarks();
+  // 送信中のブックマーク変更が終わってから取得し、古い状態で上書きしない
+  await syncChain;
   try {
     const url = `${GAS_WEB_APP_URL}${GAS_WEB_APP_URL.includes('?') ? '&' : '?'}action=bookmarks`;
     const res = await fetch(url, { cache: 'no-store' });
@@ -117,24 +142,14 @@ export function toggleBookmarkImmediate(articleId, sentenceIndex, sentenceText =
   }
   saveBookmarks(bookmarksMap);
 
-  const syncPromise = (async () => {
-    try {
-      const data = await postBookmarkAction({
-        action: 'toggle_bookmark',
-        article_id: key,
-        sentence_index: idx,
-        sentence: String(sentenceText || '')
-      });
-      if (Array.isArray(data?.bookmarks)) {
-        applyServerBookmarks(data.bookmarks);
-        onSynced?.(data);
-      }
-      return data;
-    } catch (err) {
-      console.warn('toggleBookmark sync failed:', err);
-      return null;
-    }
-  })();
+  // 「反転」ではなく希望する最終状態を送る。通信が遅れても結果がぶれない
+  const syncPromise = enqueueBookmarkSync({
+    action: 'set_bookmark',
+    article_id: key,
+    sentence_index: idx,
+    sentence: String(sentenceText || ''),
+    bookmarked: nextBookmarked
+  }, onSynced);
 
   return { bookmarked: nextBookmarked, syncPromise };
 }
@@ -152,18 +167,10 @@ export async function removeBookmark(articleId) {
 
   if (currentIdx === undefined) return null;
 
-  try {
-    const data = await postBookmarkAction({
-      action: 'toggle_bookmark',
-      article_id: key,
-      sentence_index: currentIdx
-    });
-    if (Array.isArray(data?.bookmarks)) {
-      applyServerBookmarks(data.bookmarks);
-    }
-    return data;
-  } catch (err) {
-    console.warn('removeBookmark sync failed:', err);
-    return null;
-  }
+  return enqueueBookmarkSync({
+    action: 'set_bookmark',
+    article_id: key,
+    sentence_index: currentIdx,
+    bookmarked: false
+  });
 }
